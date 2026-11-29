@@ -1,4 +1,4 @@
-// --- UI Interactions & App Bootstrap ---
+// --- UI Interactions, Auto-Refresh & App Bootstrap ---
 async function handleSearch() {
     const input = document.getElementById('routeInput').value.trim().toUpperCase();
     if (!input) return;
@@ -10,7 +10,6 @@ async function handleSearch() {
     appState.selectedDirObj = null;
     appState.selectedStopId = '';
     appState.etas = [];
-    resetLiveStatus();
 
     await populateMatches();
     showLoading(false);
@@ -40,7 +39,6 @@ async function handleDirectionSelect() {
 
     appState.selectedStopId = '';
     appState.etas = [];
-    resetLiveStatus();
     renderStopsDropdown();
     renderEtas();
     updateBookmarkBtn();
@@ -51,25 +49,46 @@ function handleStopSelect() {
     updateBookmarkBtn();
 
     if (!appState.selectedStopId) {
-        resetLiveStatus();
         appState.etas = [];
         renderEtas();
         return;
     }
 
-    document.getElementById('liveStatus').style.display = 'flex';
     fetchEtaData();
+    ensureAutoRefreshRunning();
+}
 
-    if (countdownInterval) clearInterval(countdownInterval);
-    let secondsLeft = 30;
-    document.getElementById('refreshText').innerText = `${getDisplayName('Sync in', '更新於')} ${secondsLeft}s`;
+async function refreshAllLiveEtas() {
+    secondsLeft = 30;
+    updateCountdownDisplay();
+
+    const tasks = [];
+    if (getBookmarks().length > 0) {
+        tasks.push(fetchAllFavoriteEtas());
+    }
+    if (appState.route && appState.selectedDirObj && appState.selectedStopId) {
+        tasks.push(fetchEtaData());
+    }
+    if (tasks.length > 0) {
+        await Promise.all(tasks);
+    }
+}
+
+function handleManualRefresh() {
+    refreshAllLiveEtas();
+}
+
+function ensureAutoRefreshRunning() {
+    if (countdownInterval) return;
+    secondsLeft = 30;
+    updateCountdownDisplay();
 
     countdownInterval = setInterval(() => {
         secondsLeft--;
-        document.getElementById('refreshText').innerText = `${getDisplayName('Sync in', '更新於')} ${secondsLeft}s`;
         if (secondsLeft <= 0) {
-            secondsLeft = 30;
-            fetchEtaData();
+            refreshAllLiveEtas();
+        } else {
+            updateCountdownDisplay();
         }
     }, 1000);
 }
@@ -86,13 +105,17 @@ document.getElementById('routeInput').addEventListener('input', function () {
     renderStopsDropdown();
     renderEtas();
     updateBookmarkBtn();
-    resetLiveStatus();
 });
 
 document.getElementById('routeInput').addEventListener('keypress', function (e) {
     if (e.key === 'Enter') { e.preventDefault(); handleSearch(); }
 });
 
-// Init
+// Init: Open route picker automatically only when no favorites exist yet
+const initialBookmarks = getBookmarks();
+setSearchPanelOpen(initialBookmarks.length === 0);
 applyTranslations();
-renderBookmarks();
+if (initialBookmarks.length > 0) {
+    refreshAllLiveEtas();
+    ensureAutoRefreshRunning();
+}

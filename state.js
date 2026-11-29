@@ -1,15 +1,22 @@
-// Data Caches (Added kmbRouteList to cache the master list)
+// Data Caches (KMB master list + per-operator stop details)
 const cache = { kmb: { stops: {} }, ctb: { stops: {} } };
 let kmbRouteListCache = null;
 
 // App State
 const appState = {
+    lang: localStorage.getItem('hkBusLang') || 'zh',
     route: '',
     availableDirs: [],
     selectedDirObj: null,
     availableStops: [],
     selectedStopId: '',
-    etas: []
+    etas: [],
+    searchOpen: false,
+    editFavoritesMode: false,
+    expandedFavId: null,
+    favoriteEtas: {},     // { [bookmarkId]: Array<etaObj> }
+    favoriteErrors: {}    // { [bookmarkId]: boolean }
 };
 
 let countdownInterval = null;
+let secondsLeft = 30;

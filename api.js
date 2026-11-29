@@ -1,11 +1,10 @@
-// --- Core Fetch Logic (Purely lazy loading) ---
+// --- Core Fetch Logic (KMB & Citybus Open Data APIs) ---
 async function populateMatches() {
     appState.availableDirs = [];
 
-    // 1. KMB Matches - Fetch Master List and filter locally
+    // 1. KMB Matches - Fetch Master List once per session and filter locally
     try {
         if (!kmbRouteListCache) {
-            // Fetch full list once per session (fast and lightweight)
             const kmbRes = await fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route/`);
             if (kmbRes.ok) {
                 const kmbJson = await kmbRes.json();
@@ -17,7 +16,6 @@ async function populateMatches() {
             const matches = kmbRouteListCache.filter(r => r.route === appState.route);
             if (matches.length > 0) {
                 const seenBounds = new Set();
-                // Sort by service type to prioritize main routes over special departures
                 matches.sort((a, b) => parseInt(a.service_type) - parseInt(b.service_type)).forEach(r => {
                     if (!seenBounds.has(r.bound)) {
                         seenBounds.add(r.bound);
@@ -34,7 +32,7 @@ async function populateMatches() {
         }
     } catch (e) { console.warn("KMB search issue", e); }
 
-    // 2. CTB Matches - Citybus specific route endpoint works perfectly
+    // 2. CTB Matches
     try {
         const ctbRes = await fetch(`https://rt.data.gov.hk/v2/transport/citybus/route/CTB/${appState.route}`);
         if (ctbRes.ok) {
@@ -56,7 +54,6 @@ async function populateStopsForDir() {
 
     try {
         if (operator === 'kmb') {
-            // Map API bound standard to url param path
             const boundMap = { 'O': 'outbound', 'I': 'inbound' };
             const pathDir = boundMap[bound] || 'outbound';
 
@@ -110,24 +107,51 @@ async function populateStopsForDir() {
     } catch (e) { console.error("Error populating stops", e); }
 }
 
-async function fetchEtaData() {
-    const { operator, bound, service_type } = appState.selectedDirObj;
-    try {
-        let rawEtas = [];
-        if (operator === 'kmb') {
-            const res = await fetch(`https://data.etabus.gov.hk/v1/transport/kmb/eta/${appState.selectedStopId}/${appState.route}/${service_type}`);
-            const j = await res.json();
-            rawEtas = j.data.filter(e => e.dir === bound);
-        } else {
-            const res = await fetch(`https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/${appState.selectedStopId}/${appState.route}`);
-            const j = await res.json();
-            const dirCode = bound === 'outbound' ? 'O' : 'I';
-            rawEtas = j.data.filter(e => e.dir === dirCode);
-        }
+// Reusable ETA fetcher for both active search and Live Commute Board favorites
+async function fetchEtasForRouteStop(route, dirObj, stopId) {
+    const { operator, bound, service_type } = dirObj;
+    let rawEtas = [];
 
-        appState.etas = rawEtas.filter(e => e.eta).sort((a, b) => new Date(a.eta) - new Date(b.eta)).slice(0, 3);
+    if (operator === 'kmb') {
+        const svcType = service_type || '1';
+        const res = await fetch(`https://data.etabus.gov.hk/v1/transport/kmb/eta/${stopId}/${route}/${svcType}`);
+        const j = await res.json();
+        rawEtas = (j.data || []).filter(e => e.dir === bound);
+    } else {
+        const res = await fetch(`https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/${stopId}/${route}`);
+        const j = await res.json();
+        const dirCode = bound === 'outbound' ? 'O' : 'I';
+        rawEtas = (j.data || []).filter(e => e.dir === dirCode);
+    }
+
+    return rawEtas
+        .filter(e => e.eta)
+        .sort((a, b) => new Date(a.eta) - new Date(b.eta))
+        .slice(0, 3);
+}
+
+async function fetchEtaData() {
+    if (!appState.route || !appState.selectedDirObj || !appState.selectedStopId) return;
+    try {
+        appState.etas = await fetchEtasForRouteStop(appState.route, appState.selectedDirObj, appState.selectedStopId);
         renderEtas();
     } catch (e) {
-        document.getElementById('etaContainer').innerHTML = `<div class="message-box" style="color: red;">${getDisplayName('Error fetching ETAs.', '讀取預計抵達時間失敗。')}</div>`;
+        document.getElementById('etaContainer').innerHTML = `<div class="message-box" style="color: #DC2626;">${getDisplayName('Error fetching ETAs.', '讀取預計抵達時間失敗。')}</div>`;
     }
+}
+
+async function fetchAllFavoriteEtas() {
+    const bookmarks = getBookmarks();
+    if (bookmarks.length === 0) return;
+
+    await Promise.all(bookmarks.map(async (b) => {
+        try {
+            appState.favoriteEtas[b.id] = await fetchEtasForRouteStop(b.route, b.dirObj, b.stop.id);
+            appState.favoriteErrors[b.id] = false;
+        } catch (err) {
+            appState.favoriteErrors[b.id] = true;
+        }
+    }));
+
+    renderBookmarks();
 }

@@ -3,6 +3,24 @@ function showLoading(show) {
     document.getElementById('loadingOverlay').style.display = show ? 'flex' : 'none';
 }
 
+function setSearchPanelOpen(open) {
+    appState.searchOpen = open;
+    const panel = document.getElementById('searchPanel');
+    const toggleBtn = document.getElementById('toggleSearchBtn');
+    panel.classList.toggle('hidden', !open);
+    toggleBtn.classList.toggle('active', open);
+    toggleBtn.innerText = open
+        ? getDisplayName('Close', '收起')
+        : getDisplayName('+ Route', '+ 路線');
+}
+
+function toggleSearchPanel() {
+    setSearchPanelOpen(!appState.searchOpen);
+    if (appState.searchOpen) {
+        document.getElementById('routeInput').focus();
+    }
+}
+
 function renderDirectionsDropdown() {
     const dirSelect = document.getElementById('directionSelect');
     dirSelect.innerHTML = `<option value="">1. ${getDisplayName('Select Direction', '選擇方向')}</option>`;
@@ -10,7 +28,7 @@ function renderDirectionsDropdown() {
     appState.availableDirs.forEach((dir, index) => {
         const opTag = dir.operator === 'kmb' ? '[KMB]' : '[CTB]';
         const destName = getDisplayName(dir.dest_en, dir.dest_tc);
-        dirSelect.add(new Option(`${opTag} To: ${destName}`, index));
+        dirSelect.add(new Option(`${opTag} → ${destName}`, index));
     });
 
     dirSelect.disabled = appState.availableDirs.length === 0;
@@ -38,50 +56,51 @@ function renderStopsDropdown() {
 }
 
 function renderEtas() {
+    const section = document.getElementById('searchEtaSection');
     const etaContainer = document.getElementById('etaContainer');
+    const metaEl = document.getElementById('searchRouteMeta');
 
     if (!appState.route || !appState.selectedDirObj || !appState.selectedStopId) {
-        etaContainer.innerHTML = `<div class="message-box" id="txtEmptyBox">${getDisplayName('Enter a route to see real-time arrivals.', '請輸入路線以查看實時預計抵達時間。')}</div>`;
+        section.classList.add('hidden');
+        etaContainer.innerHTML = '';
         return;
     }
+
+    section.classList.remove('hidden');
+    metaEl.innerText = `${appState.route} (${appState.selectedDirObj.operator.toUpperCase()})`;
 
     if (appState.etas.length === 0) {
         etaContainer.innerHTML = `<div class="message-box">${getDisplayName('No upcoming buses. Service may have ended.', '暫無班次，可能已過服務時間。')}</div>`;
         return;
     }
 
-    let html = '';
-    appState.etas.forEach(e => {
+    const nowMs = Date.now();
+    const minUnit = getDisplayName('m', '分');
+    const nowText = getDisplayName('Now', '即將');
+    const themeClass = appState.selectedDirObj.operator === 'ctb' ? 'ctb' : 'kmb';
+
+    etaContainer.innerHTML = appState.etas.map(e => {
         const etaDate = new Date(e.eta);
-        const diffMins = Math.max(0, Math.floor((etaDate - new Date()) / 60000));
-
-        const minText = getDisplayName('min', '分鐘');
-        const nowText = getDisplayName('Now', '即將抵達');
-        let timeOutput = diffMins === 0 ? `<span style="font-size:1.8rem;">${nowText}</span>` : `${diffMins}<span>${minText}</span>`;
-
+        const diffMins = Math.max(0, Math.floor((etaDate.getTime() - nowMs) / 60000));
+        const timeOutput = diffMins === 0 ? nowText : `${diffMins}${minUnit}`;
         const dest = getDisplayName(e.dest_en, e.dest_tc) || 'Terminus';
         const remark = getDisplayName(e.rmk_en, e.rmk_tc);
-        const remarkHtml = remark ? `<div class="eta-remark">${remark}</div>` : '';
-        const themeClass = appState.selectedDirObj.operator === 'ctb' ? 'ctb' : 'kmb';
+        const remarkHtml = remark ? `<span class="eta-remark-inline">· ${remark}</span>` : '';
+        const timeFormatted = etaDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-        let timeFormatted = etaDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-        html += `<div class="eta-card ${themeClass}">
-                    <div class="eta-info">
-                        <div class="eta-dest">To: ${dest}</div>
-                        ${remarkHtml}
-                    </div>
-                    <div class="eta-time-block">
-                        <div class="eta-time ${diffMins < 5 ? 'urgent' : ''}">${timeOutput}</div>
-                        <div class="eta-timestamp">${timeFormatted}</div>
-                    </div>
-                 </div>`;
-    });
-    etaContainer.innerHTML = html;
+        return `<div class="eta-row ${themeClass}">
+            <div class="eta-row-left">
+                <span class="eta-dest-inline">→ ${dest}</span>
+                ${remarkHtml}
+            </div>
+            <div class="eta-row-right">
+                <span class="eta-min-inline ${diffMins < 5 ? 'urgent' : ''}">${timeOutput}</span>
+                <span class="eta-clock-inline">${timeFormatted}</span>
+            </div>
+        </div>`;
+    }).join('');
 }
 
-function resetLiveStatus() {
-    document.getElementById('liveStatus').style.display = 'none';
-    document.getElementById('refreshText').innerText = '';
-    if (countdownInterval) clearInterval(countdownInterval);
+function updateCountdownDisplay() {
+    document.getElementById('refreshText').innerText = `${secondsLeft}s`;
 }

@@ -1,6 +1,6 @@
-// Utility: Translate strings
+// Utility: Bilingual English / Traditional Chinese (HK)
 function getDisplayName(en, zh) {
-    const lang = document.getElementById('langToggle').value;
+    const lang = appState.lang;
     const validEn = en || '';
     const validZh = zh || '';
 
@@ -11,20 +11,31 @@ function getDisplayName(en, zh) {
     return validEn || validZh;
 }
 
+function toggleLanguage() {
+    appState.lang = appState.lang === 'zh' ? 'en' : 'zh';
+    localStorage.setItem('hkBusLang', appState.lang);
+    applyTranslations();
+}
+
 function applyTranslations() {
+    document.getElementById('langToggle').innerText = appState.lang === 'zh' ? 'EN' : '繁';
     document.getElementById('routeInput').placeholder = getDisplayName('Route (e.g. 298X)', '路線 (例如 298X)');
     document.getElementById('btnSearch').innerText = getDisplayName('Search', '搜尋');
-    document.getElementById('txtLive').innerText = getDisplayName('Live', '實時');
-    document.getElementById('txtArrivals').innerText = getDisplayName('Arrival Times', '預計抵達時間');
+    document.getElementById('txtFavorites').innerText = getDisplayName('Favorites', '常用路線');
+    document.getElementById('txtSearchArrivals').innerText = getDisplayName('Arrival Times', '預計抵達時間');
 
-    if (appState.route === '') {
-        document.getElementById('txtEmptyBox').innerText = getDisplayName('Enter a route to see real-time arrivals.', '請輸入路線以查看實時預計抵達時間。');
-    } else if (appState.etas.length === 0 && appState.selectedStopId !== '') {
-        document.getElementById('etaContainer').innerHTML = `<div class="message-box">${getDisplayName('No upcoming buses. Service may have ended.', '暫無班次，可能已過服務時間。')}</div>`;
-    }
+    const toggleBtn = document.getElementById('toggleSearchBtn');
+    toggleBtn.innerText = appState.searchOpen
+        ? getDisplayName('Close', '收起')
+        : getDisplayName('+ Route', '+ 路線');
+
+    const editBtn = document.getElementById('btnEditFavs');
+    editBtn.innerText = appState.editFavoritesMode
+        ? getDisplayName('Done', '完成')
+        : getDisplayName('Edit', '編輯');
 
     renderDirectionsDropdown();
     renderStopsDropdown();
-    renderBookmarks();
     renderEtas();
+    renderBookmarks();
 }
