@@ -13,7 +13,7 @@ const appState = {
     etas: [],
     searchOpen: false,
     editFavoritesMode: false,
-    expandedFavId: null,
+    expandedFavIds: new Set(),
     favoriteEtas: {},     // { [bookmarkId]: Array<etaObj> }
     favoriteErrors: {}    // { [bookmarkId]: boolean }
 };

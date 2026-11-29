@@ -27,7 +27,7 @@ function toggleBookmark() {
         bookmarks = bookmarks.filter(b => b.id !== bId);
         delete appState.favoriteEtas[bId];
         delete appState.favoriteErrors[bId];
-        if (appState.expandedFavId === bId) appState.expandedFavId = null;
+        appState.expandedFavIds.delete(bId);
     } else {
         const currentStop = appState.availableStops.find(s => s.id === appState.selectedStopId);
         bookmarks.push({
@@ -36,7 +36,6 @@ function toggleBookmark() {
             dirObj: appState.selectedDirObj,
             stop: currentStop
         });
-        // Seed live board immediately if we already fetched ETAs for this stop
         if (appState.etas.length > 0) {
             appState.favoriteEtas[bId] = [...appState.etas];
         }
@@ -74,7 +73,7 @@ function updateBookmarkBtn() {
 function toggleEditFavorites() {
     appState.editFavoritesMode = !appState.editFavoritesMode;
     if (appState.editFavoritesMode) {
-        appState.expandedFavId = null;
+        appState.expandedFavIds.clear();
     }
     const editBtn = document.getElementById('btnEditFavs');
     editBtn.classList.toggle('editing', appState.editFavoritesMode);
@@ -100,7 +99,7 @@ function removeBookmarkById(id) {
     saveBookmarks(bookmarks);
     delete appState.favoriteEtas[id];
     delete appState.favoriteErrors[id];
-    if (appState.expandedFavId === id) appState.expandedFavId = null;
+    appState.expandedFavIds.delete(id);
 
     if (bookmarks.length === 0) {
         appState.editFavoritesMode = false;
@@ -112,17 +111,36 @@ function removeBookmarkById(id) {
 
 function toggleFavoriteDetail(id) {
     if (appState.editFavoritesMode) return;
-    appState.expandedFavId = appState.expandedFavId === id ? null : id;
+    if (appState.expandedFavIds.has(id)) {
+        appState.expandedFavIds.delete(id);
+    } else {
+        appState.expandedFavIds.add(id);
+    }
+    renderBookmarks();
+}
+
+function expandAllFavorites() {
+    if (appState.editFavoritesMode) return;
+    getBookmarks().forEach(b => appState.expandedFavIds.add(b.id));
+    renderBookmarks();
+}
+
+function collapseAllFavorites() {
+    appState.expandedFavIds.clear();
     renderBookmarks();
 }
 
 function renderBookmarks() {
     const board = document.getElementById('favoritesBoard');
     const editBtn = document.getElementById('btnEditFavs');
+    const expandAllBtn = document.getElementById('btnExpandAll');
+    const collapseAllBtn = document.getElementById('btnCollapseAll');
     const bookmarks = getBookmarks();
 
     if (bookmarks.length === 0) {
         editBtn.classList.add('hidden');
+        expandAllBtn.classList.add('hidden');
+        collapseAllBtn.classList.add('hidden');
         board.innerHTML = `<div class="empty-card">${getDisplayName(
             'No saved routes yet. Tap <strong>+ Route</strong> to search and bookmark your daily buses.',
             '暫未收藏路線。點擊右上角 <strong>+ 路線</strong> 搜尋並收藏你的常用巴士。'
@@ -136,6 +154,18 @@ function renderBookmarks() {
         ? getDisplayName('Done', '完成')
         : getDisplayName('Edit', '編輯');
 
+    // Show Expand All / Collapse All when not in Edit mode
+    if (appState.editFavoritesMode) {
+        expandAllBtn.classList.add('hidden');
+        collapseAllBtn.classList.add('hidden');
+    } else {
+        expandAllBtn.classList.remove('hidden');
+        collapseAllBtn.classList.remove('hidden');
+        const expandedCount = bookmarks.filter(b => appState.expandedFavIds.has(b.id)).length;
+        expandAllBtn.disabled = expandedCount === bookmarks.length;
+        collapseAllBtn.disabled = expandedCount === 0;
+    }
+
     const nowMs = Date.now();
     const minUnit = getDisplayName('m', '分');
     const nowLabel = getDisplayName('Now', '即將');
@@ -146,9 +176,8 @@ function renderBookmarks() {
         const stopName = b.stop ? getDisplayName(b.stop.name_en, b.stop.name_tc) : '';
         const etas = appState.favoriteEtas[b.id];
         const hasErr = appState.favoriteErrors[b.id];
-        const isExpanded = !appState.editFavoritesMode && appState.expandedFavId === b.id;
+        const isExpanded = !appState.editFavoritesMode && appState.expandedFavIds.has(b.id);
 
-        // Right-hand side: either Edit controls or At-a-Glance Next 2 ETAs
         let rightHtml = '';
         if (appState.editFavoritesMode) {
             rightHtml = `<div class="fav-edit-actions">
@@ -180,7 +209,6 @@ function renderBookmarks() {
             </div>`;
         }
 
-        // Expanded inline 3-bus detail tray
         let detailHtml = '';
         if (isExpanded) {
             if (!etas || etas.length === 0) {

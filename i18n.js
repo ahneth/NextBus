@@ -29,6 +29,9 @@ function applyTranslations() {
         ? getDisplayName('Close', '收起')
         : getDisplayName('+ Route', '+ 路線');
 
+    document.getElementById('btnExpandAll').innerText = getDisplayName('Expand All', '全部展開');
+    document.getElementById('btnCollapseAll').innerText = getDisplayName('Collapse All', '全部收起');
+
     const editBtn = document.getElementById('btnEditFavs');
     editBtn.innerText = appState.editFavoritesMode
         ? getDisplayName('Done', '完成')

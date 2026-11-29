@@ -81,7 +81,11 @@
         <section class="favorites-section">
             <div class="section-header">
                 <span id="txtFavorites">Favorites</span>
-                <button id="btnEditFavs" class="text-btn hidden" onclick="toggleEditFavorites()">Edit</button>
+                <div class="section-actions">
+                    <button id="btnExpandAll" class="text-btn hidden" onclick="expandAllFavorites()">Expand All</button>
+                    <button id="btnCollapseAll" class="text-btn hidden" onclick="collapseAllFavorites()">Collapse All</button>
+                    <button id="btnEditFavs" class="text-btn hidden" onclick="toggleEditFavorites()">Edit</button>
+                </div>
             </div>
             <div id="favoritesBoard" class="favorites-board">
                 <div class="empty-card" id="txtEmptyFavs">
