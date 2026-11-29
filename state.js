@@ -13,6 +13,7 @@ const appState = {
     etas: [],
     searchOpen: false,
     editFavoritesMode: false,
+    editingBookmarkId: null,
     expandedFavIds: new Set(),
     favoriteEtas: {},     // { [bookmarkId]: Array<etaObj> }
     favoriteErrors: {}    // { [bookmarkId]: boolean }
@@ -20,3 +21,4 @@ const appState = {
 
 let countdownInterval = null;
 let secondsLeft = 30;
+let lastUpdatedTime = '--:--';

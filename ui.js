@@ -5,6 +5,12 @@ function showLoading(show) {
 
 function setSearchPanelOpen(open) {
     appState.searchOpen = open;
+    if (!open && appState.editingBookmarkId) {
+        appState.editingBookmarkId = null;
+        renderEditorModeBanner();
+        updateBookmarkBtn();
+        renderBookmarks();
+    }
     const panel = document.getElementById('searchPanel');
     const toggleBtn = document.getElementById('toggleSearchBtn');
     panel.classList.toggle('hidden', !open);
@@ -12,6 +18,22 @@ function setSearchPanelOpen(open) {
     toggleBtn.innerText = open
         ? getDisplayName('Close', '收起')
         : getDisplayName('+ Route', '+ 路線');
+}
+
+function renderEditorModeBanner() {
+    const banner = document.getElementById('editorModeBanner');
+    const textEl = document.getElementById('editorModeText');
+    if (!appState.editingBookmarkId) {
+        banner.classList.add('hidden');
+        textEl.innerText = '';
+        return;
+    }
+    const target = getBookmarks().find(b => b.id === appState.editingBookmarkId);
+    const label = target
+        ? `${target.route} (${target.dirObj.operator.toUpperCase()})`
+        : '';
+    textEl.innerText = `${getDisplayName('Modifying:', '修改中：')} ${label}`;
+    banner.classList.remove('hidden');
 }
 
 function toggleSearchPanel() {
@@ -101,6 +123,21 @@ function renderEtas() {
     }).join('');
 }
 
-function updateCountdownDisplay() {
-    document.getElementById('refreshText').innerText = `${secondsLeft}s`;
+function updateCountdownDisplay(instantReset) {
+    const secUnit = getDisplayName('s', '秒');
+    document.getElementById('refreshText').innerText = `${secondsLeft}${secUnit}`;
+    document.getElementById('lastUpdatedText').innerText = lastUpdatedTime;
+
+    const bar = document.getElementById('countdownBar');
+    if (!bar) return;
+    const pct = Math.max(0, Math.min(100, (secondsLeft / 30) * 100));
+    if (instantReset) {
+        bar.classList.add('instant');
+        bar.style.width = `${pct}%`;
+        // Force reflow so subsequent 1s ticks animate smoothly
+        void bar.offsetWidth;
+        bar.classList.remove('instant');
+    } else {
+        bar.style.width = `${pct}%`;
+    }
 }

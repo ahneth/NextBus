@@ -11,14 +11,18 @@ function getDisplayName(en, zh) {
     return validEn || validZh;
 }
 
-function toggleLanguage() {
-    appState.lang = appState.lang === 'zh' ? 'en' : 'zh';
+function setLanguage(lang) {
+    if (appState.lang === lang) return;
+    appState.lang = lang;
     localStorage.setItem('hkBusLang', appState.lang);
     applyTranslations();
 }
 
 function applyTranslations() {
-    document.getElementById('langToggle').innerText = appState.lang === 'zh' ? 'EN' : '繁';
+    document.getElementById('btnLangEn').classList.toggle('active', appState.lang === 'en');
+    document.getElementById('btnLangZh').classList.toggle('active', appState.lang === 'zh');
+
+    document.getElementById('txtAppTitle').innerText = getDisplayName('Next Bus HK', '巴士實時到站');
     document.getElementById('routeInput').placeholder = getDisplayName('Route (e.g. 298X)', '路線 (例如 298X)');
     document.getElementById('btnSearch').innerText = getDisplayName('Search', '搜尋');
     document.getElementById('txtFavorites').innerText = getDisplayName('Favorites', '常用路線');
@@ -37,6 +41,19 @@ function applyTranslations() {
         ? getDisplayName('Done', '完成')
         : getDisplayName('Edit', '編輯');
 
+    document.getElementById('btnCancelModify').innerText = getDisplayName('Cancel', '取消');
+
+    const footerEl = document.getElementById('appFooter');
+    if (footerEl && typeof NEXTBUS_VERSION !== 'undefined') {
+        footerEl.innerText = getDisplayName(
+            `Open Data: DATA.GOV.HK · Auto-refreshes every 30s · ${NEXTBUS_VERSION.version} (${NEXTBUS_VERSION.build})`,
+            `開放數據：香港政府資料一線通 (DATA.GOV.HK) · 每 30 秒自動更新 · ${NEXTBUS_VERSION.version} (${NEXTBUS_VERSION.build})`
+        );
+    }
+
+    updateCountdownDisplay(false);
+    renderEditorModeBanner();
+    updateBookmarkBtn();
     renderDirectionsDropdown();
     renderStopsDropdown();
     renderEtas();

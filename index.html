@@ -6,9 +6,9 @@
     <title>NextBus HK</title>
 
     <!-- App Icons & Mobile Shortcut Metadata -->
-    <meta name="theme-color" content="#00C4B4">
+    <meta name="theme-color" content="#0F172A">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="NextBus HK">
     <link rel="icon" href="favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
@@ -22,77 +22,99 @@
 
     <div id="loadingOverlay"><div class="spinner"></div></div>
 
-    <div class="app-container">
-        <!-- Slim Unified Header (Next Train theme) -->
+    <div class="app-shell">
+        <!-- Full-Width Dark Navy Top Title Bar (Matching NextTrain) -->
         <header class="top-bar">
-            <div class="brand-group">
-                <span class="brand-dot"></span>
-                <h1>NextBus HK</h1>
+            <div class="top-bar-inner">
+                <div class="brand-group">
+                    <img src="apple-touch-icon.png" alt="NextBus" class="brand-icon">
+                    <h1 id="txtAppTitle">巴士實時到站</h1>
+                </div>
+                <div class="header-controls">
+                    <button id="liveRefreshBtn" class="live-pill" onclick="handleManualRefresh()" title="Tap to refresh">
+                        <span class="pulse" id="livePulse"></span>
+                        <span id="lastUpdatedText">--:--</span>
+                        <span id="refreshText">30秒</span>
+                        <svg class="refresh-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+                            <polyline points="21 3 21 9 15 9"></polyline>
+                        </svg>
+                    </button>
+                    <div class="lang-switch" role="group" aria-label="Language">
+                        <button id="btnLangEn" class="lang-opt" onclick="setLanguage('en')">EN</button>
+                        <button id="btnLangZh" class="lang-opt active" onclick="setLanguage('zh')">繁</button>
+                    </div>
+                </div>
             </div>
-            <div class="header-controls">
-                <button id="liveRefreshBtn" class="live-pill" onclick="handleManualRefresh()" title="Tap to refresh">
-                    <span class="pulse" id="livePulse"></span>
-                    <span id="refreshText">30s</span>
-                </button>
-                <button id="langToggle" class="pill-btn" onclick="toggleLanguage()">繁</button>
-                <button id="toggleSearchBtn" class="pill-btn pill-primary" onclick="toggleSearchPanel()">+ Route</button>
+            <!-- Shrinking Blue Countdown Progress Bar -->
+            <div class="countdown-track">
+                <div id="countdownBar" class="countdown-fill"></div>
             </div>
         </header>
 
-        <!-- Collapsible Route Search & Stop Picker -->
-        <section id="searchPanel" class="search-panel hidden">
-            <div class="search-row">
-                <input type="text" id="routeInput" placeholder="Route (e.g. 298X)" autocomplete="off">
-                <button id="btnSearch" class="btn-primary" onclick="handleSearch()">Search</button>
-            </div>
+        <main class="app-container">
+            <!-- Collapsible Route Search & Stop Picker -->
+            <section id="searchPanel" class="search-panel hidden">
+                <div id="editorModeBanner" class="editor-mode-banner hidden">
+                    <span id="editorModeText"></span>
+                    <button id="btnCancelModify" class="text-btn" onclick="cancelModifyBookmark()">Cancel</button>
+                </div>
+                <div class="search-row">
+                    <input type="text" id="routeInput" placeholder="Route (e.g. 298X)" autocomplete="off">
+                    <button id="btnSearch" class="btn-primary" onclick="handleSearch()">Search</button>
+                </div>
 
-            <div class="picker-row">
-                <div class="select-wrapper">
-                    <select id="directionSelect" class="main-select" disabled onchange="handleDirectionSelect()">
-                        <option value="">1. Select Direction</option>
-                    </select>
+                <div class="picker-row">
+                    <div class="select-wrapper">
+                        <select id="directionSelect" class="main-select" disabled onchange="handleDirectionSelect()">
+                            <option value="">1. Select Direction</option>
+                        </select>
+                    </div>
                 </div>
-            </div>
 
-            <div class="stop-row">
-                <div class="select-wrapper">
-                    <select id="stopSelect" class="main-select" disabled onchange="handleStopSelect()">
-                        <option value="">2. Select Bus Stop</option>
-                    </select>
+                <div class="stop-row">
+                    <div class="select-wrapper">
+                        <select id="stopSelect" class="main-select" disabled onchange="handleStopSelect()">
+                            <option value="">2. Select Bus Stop</option>
+                        </select>
+                    </div>
+                    <button id="btnBookmark" class="btn-bookmark" onclick="handleEditorAction()" disabled title="Save to Favorites">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="#8E8E93" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+                        </svg>
+                    </button>
                 </div>
-                <button id="btnBookmark" class="btn-bookmark" onclick="toggleBookmark()" disabled title="Save to Favorites">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="#8E8E93" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
-                    </svg>
-                </button>
-            </div>
 
-            <!-- Live ETA Preview for Currently Searched Stop -->
-            <div id="searchEtaSection" class="search-eta-box hidden">
-                <div class="sub-header">
-                    <span id="txtSearchArrivals">Arrival Times</span>
-                    <span id="searchRouteMeta" class="muted-meta"></span>
+                <!-- Live ETA Preview for Currently Searched Stop -->
+                <div id="searchEtaSection" class="search-eta-box hidden">
+                    <div class="sub-header">
+                        <span id="txtSearchArrivals">Arrival Times</span>
+                        <span id="searchRouteMeta" class="muted-meta"></span>
+                    </div>
+                    <div id="etaContainer" class="eta-list"></div>
                 </div>
-                <div id="etaContainer" class="eta-list"></div>
-            </div>
-        </section>
+            </section>
 
-        <!-- Live Commute Board (Favorites Default View) -->
-        <section class="favorites-section">
-            <div class="section-header">
-                <span id="txtFavorites">Favorites</span>
-                <div class="section-actions">
-                    <button id="btnExpandAll" class="text-btn hidden" onclick="expandAllFavorites()">Expand All</button>
-                    <button id="btnCollapseAll" class="text-btn hidden" onclick="collapseAllFavorites()">Collapse All</button>
-                    <button id="btnEditFavs" class="text-btn hidden" onclick="toggleEditFavorites()">Edit</button>
+            <!-- Live Commute Board (Favorites Default View) -->
+            <section class="favorites-section">
+                <div class="section-header">
+                    <span id="txtFavorites">Favorites</span>
+                    <div class="section-actions">
+                        <button id="btnExpandAll" class="text-btn hidden" onclick="expandAllFavorites()">Expand All</button>
+                        <button id="btnCollapseAll" class="text-btn hidden" onclick="collapseAllFavorites()">Collapse All</button>
+                        <button id="btnEditFavs" class="text-btn hidden" onclick="toggleEditFavorites()">Edit</button>
+                        <button id="toggleSearchBtn" class="pill-btn pill-blue" onclick="toggleSearchPanel()">+ Route</button>
+                    </div>
                 </div>
-            </div>
-            <div id="favoritesBoard" class="favorites-board">
-                <div class="empty-card" id="txtEmptyFavs">
-                    No saved routes yet. Tap <strong>+ Route</strong> to search and bookmark your daily buses.
+                <div id="favoritesBoard" class="favorites-board">
+                    <div class="empty-card" id="txtEmptyFavs">
+                        No saved routes yet. Tap <strong>+ Route</strong> to search and bookmark your daily buses.
+                    </div>
                 </div>
-            </div>
-        </section>
+            </section>
+
+            <footer class="app-footer" id="appFooter"></footer>
+        </main>
     </div>
 
     <!-- Modular Scripts (ordered by dependency) -->

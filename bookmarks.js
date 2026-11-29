@@ -1,4 +1,8 @@
 // --- Bookmarks & Live Commute Board Logic ---
+const BOOKMARK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="#8E8E93" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+</svg>`;
+
 function getBookmarks() {
     try {
         return JSON.parse(localStorage.getItem('hkBusBookmarks') || '[]');
@@ -14,6 +18,14 @@ function saveBookmarks(list) {
 function getBookmarkId() {
     if (!appState.route || !appState.selectedDirObj || !appState.selectedStopId) return null;
     return `${appState.route}-${appState.selectedDirObj.operator}-${appState.selectedDirObj.bound}-${appState.selectedStopId}`;
+}
+
+function handleEditorAction() {
+    if (appState.editingBookmarkId) {
+        saveModifiedBookmark();
+    } else {
+        toggleBookmark();
+    }
 }
 
 function toggleBookmark() {
@@ -51,9 +63,127 @@ function toggleBookmark() {
     }
 }
 
+function saveModifiedBookmark() {
+    const oldId = appState.editingBookmarkId;
+    const newId = getBookmarkId();
+    if (!oldId || !newId) return;
+
+    const bookmarks = getBookmarks();
+    const idx = bookmarks.findIndex(b => b.id === oldId);
+    if (idx === -1) {
+        cancelModifyBookmark();
+        return;
+    }
+
+    // Prevent accidental duplicate if modified into another existing favorite
+    const duplicateExists = bookmarks.some((b, i) => i !== idx && b.id === newId);
+    if (duplicateExists) {
+        alert(getDisplayName(
+            'This route and stop is already in your favorites.',
+            '此路線及車站已在常用路線中。'
+        ));
+        return;
+    }
+
+    const currentStop = appState.availableStops.find(s => s.id === appState.selectedStopId);
+    bookmarks[idx] = {
+        id: newId,
+        route: appState.route,
+        dirObj: appState.selectedDirObj,
+        stop: currentStop
+    };
+    saveBookmarks(bookmarks);
+
+    if (oldId !== newId) {
+        delete appState.favoriteEtas[oldId];
+        delete appState.favoriteErrors[oldId];
+        if (appState.expandedFavIds.has(oldId)) {
+            appState.expandedFavIds.delete(oldId);
+            appState.expandedFavIds.add(newId);
+        }
+    }
+    if (appState.etas.length > 0) {
+        appState.favoriteEtas[newId] = [...appState.etas];
+    }
+
+    appState.editingBookmarkId = null;
+    renderEditorModeBanner();
+    setSearchPanelOpen(false);
+    updateBookmarkBtn();
+    renderBookmarks();
+    fetchAllFavoriteEtas();
+    ensureAutoRefreshRunning();
+}
+
+function cancelModifyBookmark() {
+    appState.editingBookmarkId = null;
+    renderEditorModeBanner();
+    updateBookmarkBtn();
+    setSearchPanelOpen(false);
+    renderBookmarks();
+}
+
+async function loadBookmarkIntoEditor(b, editingId) {
+    if (!b) return;
+    appState.editingBookmarkId = editingId || null;
+    setSearchPanelOpen(true);
+    renderEditorModeBanner();
+    renderBookmarks();
+
+    showLoading(true);
+    document.getElementById('routeInput').value = b.route;
+    appState.route = b.route;
+    appState.selectedDirObj = null;
+    appState.selectedStopId = '';
+    appState.etas = [];
+
+    await populateMatches();
+
+    appState.selectedDirObj = appState.availableDirs.find(d =>
+        d.operator === b.dirObj.operator &&
+        d.bound === b.dirObj.bound &&
+        (!b.dirObj.service_type || d.service_type === b.dirObj.service_type)
+    ) || b.dirObj;
+
+    renderDirectionsDropdown();
+
+    await populateStopsForDir();
+    appState.selectedStopId = b.stop ? b.stop.id : '';
+    renderStopsDropdown();
+
+    showLoading(false);
+    updateBookmarkBtn();
+
+    if (appState.selectedStopId) {
+        fetchEtaData();
+        ensureAutoRefreshRunning();
+    } else {
+        renderEtas();
+    }
+}
+
+function startModifyBookmark(id) {
+    const target = getBookmarks().find(b => b.id === id);
+    if (!target) return;
+    loadBookmarkIntoEditor(target, id);
+}
+
 function updateBookmarkBtn() {
     const btn = document.getElementById('btnBookmark');
     const bId = getBookmarkId();
+
+    if (appState.editingBookmarkId) {
+        btn.classList.remove('saved');
+        btn.classList.add('modifying');
+        btn.innerText = getDisplayName('Save', '儲存');
+        btn.title = getDisplayName('Save changes', '儲存修改');
+        btn.disabled = !bId;
+        return;
+    }
+
+    btn.classList.remove('modifying');
+    btn.innerHTML = BOOKMARK_SVG;
+    btn.title = getDisplayName('Save to Favorites', '加入常用路線');
 
     if (!bId) {
         btn.disabled = true;
@@ -74,6 +204,10 @@ function toggleEditFavorites() {
     appState.editFavoritesMode = !appState.editFavoritesMode;
     if (appState.editFavoritesMode) {
         appState.expandedFavIds.clear();
+    } else if (appState.editingBookmarkId) {
+        appState.editingBookmarkId = null;
+        renderEditorModeBanner();
+        setSearchPanelOpen(false);
     }
     const editBtn = document.getElementById('btnEditFavs');
     editBtn.classList.toggle('editing', appState.editFavoritesMode);
@@ -101,6 +235,12 @@ function removeBookmarkById(id) {
     delete appState.favoriteErrors[id];
     appState.expandedFavIds.delete(id);
 
+    if (appState.editingBookmarkId === id) {
+        appState.editingBookmarkId = null;
+        renderEditorModeBanner();
+        setSearchPanelOpen(false);
+    }
+
     if (bookmarks.length === 0) {
         appState.editFavoritesMode = false;
         document.getElementById('btnEditFavs').classList.remove('editing');
@@ -109,8 +249,19 @@ function removeBookmarkById(id) {
     renderBookmarks();
 }
 
-function toggleFavoriteDetail(id) {
+function handleFavoriteClick(id) {
     if (appState.editFavoritesMode) return;
+
+    // When the Add Route editor at the top is open, copy clicked route info into the editor
+    if (appState.searchOpen && !appState.editingBookmarkId) {
+        const target = getBookmarks().find(b => b.id === id);
+        if (target) {
+            loadBookmarkIntoEditor(target, null);
+        }
+        return;
+    }
+
+    // Otherwise toggle independent expansion
     if (appState.expandedFavIds.has(id)) {
         appState.expandedFavIds.delete(id);
     } else {
@@ -154,7 +305,6 @@ function renderBookmarks() {
         ? getDisplayName('Done', '完成')
         : getDisplayName('Edit', '編輯');
 
-    // Show Expand All / Collapse All when not in Edit mode
     if (appState.editFavoritesMode) {
         expandAllBtn.classList.add('hidden');
         collapseAllBtn.classList.add('hidden');
@@ -177,10 +327,12 @@ function renderBookmarks() {
         const etas = appState.favoriteEtas[b.id];
         const hasErr = appState.favoriteErrors[b.id];
         const isExpanded = !appState.editFavoritesMode && appState.expandedFavIds.has(b.id);
+        const isBeingModified = appState.editingBookmarkId === b.id;
 
         let rightHtml = '';
         if (appState.editFavoritesMode) {
             rightHtml = `<div class="fav-edit-actions">
+                <button class="icon-action-btn modify-btn" onclick="event.stopPropagation(); startModifyBookmark('${b.id}')" title="${getDisplayName('Modify', '修改')}" aria-label="Modify">✎</button>
                 <button class="icon-action-btn" onclick="event.stopPropagation(); moveBookmark(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} aria-label="Move up">↑</button>
                 <button class="icon-action-btn" onclick="event.stopPropagation(); moveBookmark(${idx}, 1)" ${idx === bookmarks.length - 1 ? 'disabled' : ''} aria-label="Move down">↓</button>
                 <button class="icon-action-btn delete-btn" onclick="event.stopPropagation(); removeBookmarkById('${b.id}')" aria-label="Remove">×</button>
@@ -235,8 +387,8 @@ function renderBookmarks() {
             }
         }
 
-        return `<div class="fav-card ${opClass}">
-            <div class="fav-main" onclick="toggleFavoriteDetail('${b.id}')">
+        return `<div class="fav-card ${opClass}${isBeingModified ? ' editing-active' : ''}">
+            <div class="fav-main" onclick="handleFavoriteClick('${b.id}')">
                 <div class="fav-info">
                     <div class="fav-title-row">
                         <span class="route-badge ${opClass}">${b.route}</span>

@@ -58,9 +58,16 @@ function handleStopSelect() {
     ensureAutoRefreshRunning();
 }
 
+function formatCurrentHHMM() {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    return `${hh}:${mm}`;
+}
+
 async function refreshAllLiveEtas() {
     secondsLeft = 30;
-    updateCountdownDisplay();
+    updateCountdownDisplay(true);
 
     const tasks = [];
     if (getBookmarks().length > 0) {
@@ -72,6 +79,8 @@ async function refreshAllLiveEtas() {
     if (tasks.length > 0) {
         await Promise.all(tasks);
     }
+    lastUpdatedTime = formatCurrentHHMM();
+    updateCountdownDisplay(false);
 }
 
 function handleManualRefresh() {
@@ -81,14 +90,14 @@ function handleManualRefresh() {
 function ensureAutoRefreshRunning() {
     if (countdownInterval) return;
     secondsLeft = 30;
-    updateCountdownDisplay();
+    updateCountdownDisplay(true);
 
     countdownInterval = setInterval(() => {
         secondsLeft--;
         if (secondsLeft <= 0) {
             refreshAllLiveEtas();
         } else {
-            updateCountdownDisplay();
+            updateCountdownDisplay(false);
         }
     }, 1000);
 }
