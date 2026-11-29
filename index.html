@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>HK Next Bus</title>
+
+    <!-- App Icons & Mobile Shortcut Metadata -->
+    <meta name="theme-color" content="#0055A5">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="NextBus HK">
+    <link rel="icon" href="favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.json">
+
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+    <div id="loadingOverlay"><div class="spinner"></div></div>
+
+    <div class="app-container">
+        <header>
+            <h1>NextBus HK</h1>
+            <div class="header-controls">
+                <select id="langToggle" class="lang-select" onchange="applyTranslations()">
+                    <option value="zh">中文</option>
+                    <option value="en">English</option>
+                </select>
+                <div class="live-status" id="liveStatus" style="display: none;">
+                    <div class="pulse"></div> <span id="txtLive">Live</span>
+                </div>
+            </div>
+        </header>
+
+        <section class="control-panel">
+            <div class="search-row">
+                <input type="text" id="routeInput" placeholder="Route (e.g. 298X)" autocomplete="off">
+                <button id="btnSearch" class="btn-primary" onclick="handleSearch()">Search</button>
+            </div>
+            
+            <div class="select-wrapper">
+                <select id="directionSelect" class="main-select" disabled onchange="handleDirectionSelect()">
+                    <option value="">1. Select Direction</option>
+                </select>
+            </div>
+            
+            <div class="stop-row">
+                <div class="select-wrapper">
+                    <select id="stopSelect" class="main-select" disabled onchange="handleStopSelect()">
+                        <option value="">2. Select Bus Stop</option>
+                    </select>
+                </div>
+<button id="btnBookmark" class="btn-bookmark" onclick="toggleBookmark()" disabled>
+    <svg viewBox="0 0 24 24" fill="none" stroke="#8E8E93" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+    </svg>
+</button>
+            </div>
+        </section>
+
+        <div class="bookmarks-container" id="bookmarksContainer" style="display:none;"></div>
+
+        <section class="eta-section">
+            <div class="section-title">
+                <span id="txtArrivals">Arrival Times</span>
+                <span id="refreshText"></span>
+            </div>
+            <div id="etaContainer">
+                <div class="message-box" id="txtEmptyBox">Enter a route to see real-time arrivals.</div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Modular Scripts (ordered by dependency) -->
+    <script src="version.js"></script>
+    <script src="state.js"></script>
+    <script src="i18n.js"></script>
+    <script src="api.js"></script>
+    <script src="bookmarks.js"></script>
+    <script src="ui.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
