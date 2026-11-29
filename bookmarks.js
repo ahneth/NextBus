@@ -344,20 +344,15 @@ function renderBookmarks() {
         } else if (etas.length === 0) {
             rightHtml = `<div class="fav-etas"><span class="eta-chip-none">${getDisplayName('No bus', '無班次')}</span></div>`;
         } else {
-            const firstDiff = Math.max(0, Math.floor((new Date(etas[0].eta).getTime() - nowMs) / 60000));
+            const firstDate = new Date(etas[0].eta);
+            const firstDiff = Math.max(0, Math.floor((firstDate.getTime() - nowMs) / 60000));
             const firstText = firstDiff === 0 ? nowLabel : `${firstDiff}${minUnit}`;
             const urgentClass = firstDiff < 5 ? 'urgent' : '';
-
-            let secondHtml = '';
-            if (etas.length > 1) {
-                const secondDiff = Math.max(0, Math.floor((new Date(etas[1].eta).getTime() - nowMs) / 60000));
-                const secondText = secondDiff === 0 ? nowLabel : `${secondDiff}${minUnit}`;
-                secondHtml = `<span class="eta-chip-secondary">· ${secondText}</span>`;
-            }
+            const firstTimeHHMM = `${String(firstDate.getHours()).padStart(2, '0')}:${String(firstDate.getMinutes()).padStart(2, '0')}`;
 
             rightHtml = `<div class="fav-etas">
                 <span class="eta-chip-primary ${urgentClass}">${firstText}</span>
-                ${secondHtml}
+                <span class="eta-chip-secondary">${firstTimeHHMM}</span>
             </div>`;
         }
 
