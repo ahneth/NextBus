@@ -98,7 +98,7 @@ function initOrUpdateMap() {
             marker.on('click', () => focusStopGroupCard(g.id));
         });
 
-        const zoom = appState.find.radiusM <= 50 ? 18 : (appState.find.radiusM <= 100 ? 17 : 16);
+        const zoom = appState.find.radiusM <= 50 ? 18 : (appState.find.radiusM <= 250 ? 16 : 15);
         leafletMap.setView([lat, lng], zoom);
     }
 

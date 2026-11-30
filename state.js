@@ -25,7 +25,7 @@ const appState = {
         lat: null,
         lng: null,
         accuracy: null,
-        radiusM: 100,
+        radiusM: 50,
         mapVisible: false,
         filterQuery: '',
         isLocating: false,
