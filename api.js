@@ -246,8 +246,11 @@ async function loadAllKmbStopsOnDemand() {
         return cached;
     }
 
-    const json = await fetchJsonWithRetry('https://data.etabus.gov.hk/v1/transport/kmb/stop', 1);
-    if (!json || !Array.isArray(json.data)) return [];
+    let json = await fetchJsonWithRetry('https://data.etabus.gov.hk/v1/transport/kmb/stop', 1);
+    if (!json || !Array.isArray(json.data) || json.data.length === 0) {
+        json = await fetchJsonWithRetry('https://data.etabus.gov.hk/v1/transport/kmb/stop/', 1);
+    }
+    if (!json || !Array.isArray(json.data) || json.data.length === 0) return [];
 
     const normalized = json.data
         .filter(s => s.lat && s.long)
@@ -295,7 +298,6 @@ async function loadAllCtbStopsOnDemand() {
         return normalized;
     }
 
-    cache.ctb.allStops = [];
     return [];
 }
 

@@ -31,6 +31,9 @@ const appState = {
         isLocating: false,
         isLoadingVia: false,
         statusMsg: '',
+        kmbLoadedCount: 0,
+        ctbLoadedCount: 0,
+        nearestStopDistM: null,
         groups: [],           // Clustered nearby stop groups with discovered routes
         collapsedGroups: new Set()
     }

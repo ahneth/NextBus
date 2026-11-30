@@ -51,10 +51,11 @@ function initOrUpdateMap() {
     const lng = appState.find.lng ?? 114.1694;
 
     if (!leafletMap) {
-        leafletMap = L.map('nearbyMap', { zoomControl: false, attributionControl: false }).setView([lat, lng], 17);
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        leafletMap = L.map('nearbyMap', { zoomControl: true, attributionControl: true }).setView([lat, lng], 17);
+        leafletMap.attributionControl.setPrefix(false);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19,
-            subdomains: 'abcd'
+            attribution: '© OpenStreetMap'
         }).addTo(leafletMap);
         mapLayerGroup = L.layerGroup().addTo(leafletMap);
     }
@@ -154,16 +155,21 @@ async function runNearbySearchForCoords(lat, lng, accuracy) {
             loadAllCtbStopsOnDemand()
         ]);
 
+        appState.find.kmbLoadedCount = kmbStops.length;
+        appState.find.ctbLoadedCount = ctbStops.length;
         const allStops = [...kmbStops, ...ctbStops];
         const radius = appState.find.radiusM;
 
         const nearbyStops = [];
+        let minDist = Infinity;
         for (const s of allStops) {
             const distM = haversineMeters(lat, lng, s.lat, s.long);
+            if (distM < minDist) minDist = distM;
             if (distM <= radius) {
                 nearbyStops.push({ ...s, distM });
             }
         }
+        appState.find.nearestStopDistM = Number.isFinite(minDist) ? Math.round(minDist) : null;
 
         const groups = clusterNearbyStops(nearbyStops);
 
@@ -372,10 +378,26 @@ function renderNearbyList() {
     }
 
     if (appState.find.groups.length === 0) {
-        listEl.innerHTML = `<div class="empty-card">${getDisplayName(
-            `No bus stops found within ${appState.find.radiusM}m. Try expanding to 100m or 200m.`,
-            `${appState.find.radiusM}米內找不到巴士站，請嘗試切換至 100m 或 200m。`
-        )}</div>`;
+        const totalLoaded = appState.find.kmbLoadedCount + appState.find.ctbLoadedCount;
+        let msgHtml = '';
+        if (totalLoaded === 0) {
+            msgHtml = getDisplayName(
+                'Could not load bus stop directory from the open data API (KMB: 0, CTB: 0). Tap <strong>Locate</strong> to retry.',
+                '無法從開放數據 API 載入巴士站列表（九巴：0，城巴：0）。請點擊 <strong>定位</strong> 重試。'
+            );
+        } else {
+            const nearestNote = appState.find.nearestStopDistM !== null
+                ? getDisplayName(
+                    ` Nearest loaded stop is ${appState.find.nearestStopDistM}m away (KMB: ${appState.find.kmbLoadedCount}, CTB: ${appState.find.ctbLoadedCount}).`,
+                    ` 最近已載入車站距離 ${appState.find.nearestStopDistM} 米（九巴：${appState.find.kmbLoadedCount}，城巴：${appState.find.ctbLoadedCount}）。`
+                )
+                : '';
+            msgHtml = getDisplayName(
+                `No bus stops found within ${appState.find.radiusM}m.${nearestNote}`,
+                `${appState.find.radiusM}米內找不到已載入的巴士站。${nearestNote}`
+            );
+        }
+        listEl.innerHTML = `<div class="empty-card">${msgHtml}</div>`;
         return;
     }
 
