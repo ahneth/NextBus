@@ -120,6 +120,11 @@ document.getElementById('routeInput').addEventListener('keypress', function (e) 
     if (e.key === 'Enter') { e.preventDefault(); handleSearch(); }
 });
 
+
+document.getElementById('findFilterInput').addEventListener('input', function (e) {
+    handleFindFilterInput(e.target.value);
+});
+
 // Init: Open route picker automatically only when no favorites exist yet
 const initialBookmarks = getBookmarks();
 setSearchPanelOpen(initialBookmarks.length === 0);

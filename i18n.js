@@ -43,6 +43,20 @@ function applyTranslations() {
 
     document.getElementById('btnCancelModify').innerText = getDisplayName('Cancel', '取消');
 
+    // Bottom tabs & Find Route controls
+    document.getElementById('txtTabEta').innerText = getDisplayName('ETA', '實時到站');
+    document.getElementById('txtTabFind').innerText = getDisplayName('Find Route', '尋找路線');
+    document.getElementById('txtLocate').innerText = appState.find.isLocating
+        ? getDisplayName('Locating...', '定位中...')
+        : getDisplayName('Locate', '定位');
+    document.getElementById('btnToggleMap').innerText = appState.find.mapVisible
+        ? getDisplayName('Hide Map', '隱藏地圖')
+        : getDisplayName('Show Map', '顯示地圖');
+    document.getElementById('findFilterInput').placeholder = getDisplayName(
+        'Filter route, destination, or via stop...',
+        '篩選路線、目的地或途經車站...'
+    );
+
     const footerEl = document.getElementById('appFooter');
     if (footerEl && typeof NEXTBUS_VERSION !== 'undefined') {
         footerEl.innerText = getDisplayName(
@@ -58,4 +72,7 @@ function applyTranslations() {
     renderStopsDropdown();
     renderEtas();
     renderBookmarks();
+    if (typeof renderNearbyList === 'function') {
+        renderNearbyList();
+    }
 }

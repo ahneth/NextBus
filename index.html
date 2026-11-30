@@ -16,6 +16,8 @@
     <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
     <link rel="manifest" href="manifest.json">
 
+    <!-- Leaflet Map (used only when user taps Show Map) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -53,77 +55,146 @@
         </header>
 
         <main class="app-container">
-            <!-- Collapsible Route Search & Stop Picker -->
-            <section id="searchPanel" class="search-panel hidden">
-                <div id="editorModeBanner" class="editor-mode-banner hidden">
-                    <span id="editorModeText"></span>
-                    <button id="btnCancelModify" class="text-btn" onclick="cancelModifyBookmark()">Cancel</button>
-                </div>
-                <div class="search-row">
-                    <input type="text" id="routeInput" placeholder="Route (e.g. 298X)" autocomplete="off">
-                    <button id="btnSearch" class="btn-primary" onclick="handleSearch()">Search</button>
-                </div>
-
-                <div class="picker-row">
-                    <div class="select-wrapper">
-                        <select id="directionSelect" class="main-select" disabled onchange="handleDirectionSelect()">
-                            <option value="">1. Select Direction</option>
-                        </select>
+            <!-- ==================== TAB 1: ETA (Favorites Board) ==================== -->
+            <div id="viewEta" class="tab-view">
+                <!-- Collapsible Route Search & Stop Picker -->
+                <section id="searchPanel" class="search-panel hidden">
+                    <div id="editorModeBanner" class="editor-mode-banner hidden">
+                        <span id="editorModeText"></span>
+                        <button id="btnCancelModify" class="text-btn" onclick="cancelModifyBookmark()">Cancel</button>
                     </div>
-                </div>
-
-                <div class="stop-row">
-                    <div class="select-wrapper">
-                        <select id="stopSelect" class="main-select" disabled onchange="handleStopSelect()">
-                            <option value="">2. Select Bus Stop</option>
-                        </select>
+                    <div class="search-row">
+                        <input type="text" id="routeInput" placeholder="Route (e.g. 298X)" autocomplete="off">
+                        <button id="btnSearch" class="btn-primary" onclick="handleSearch()">Search</button>
                     </div>
-                    <button id="btnBookmark" class="btn-bookmark" onclick="handleEditorAction()" disabled title="Save to Favorites">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="#8E8E93" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
-                        </svg>
-                    </button>
-                </div>
 
-                <!-- Live ETA Preview for Currently Searched Stop -->
-                <div id="searchEtaSection" class="search-eta-box hidden">
-                    <div class="sub-header">
-                        <span id="txtSearchArrivals">Arrival Times</span>
-                        <span id="searchRouteMeta" class="muted-meta"></span>
+                    <div class="picker-row">
+                        <div class="select-wrapper">
+                            <select id="directionSelect" class="main-select" disabled onchange="handleDirectionSelect()">
+                                <option value="">1. Select Direction</option>
+                            </select>
+                        </div>
                     </div>
-                    <div id="etaContainer" class="eta-list"></div>
-                </div>
-            </section>
 
-            <!-- Live Commute Board (Favorites Default View) -->
-            <section class="favorites-section">
-                <div class="section-header">
-                    <span id="txtFavorites">Favorites</span>
-                    <div class="section-actions">
-                        <button id="btnExpandAll" class="text-btn hidden" onclick="expandAllFavorites()">Expand All</button>
-                        <button id="btnCollapseAll" class="text-btn hidden" onclick="collapseAllFavorites()">Collapse All</button>
-                        <button id="btnEditFavs" class="text-btn hidden" onclick="toggleEditFavorites()">Edit</button>
-                        <button id="toggleSearchBtn" class="pill-btn pill-blue" onclick="toggleSearchPanel()">+ Route</button>
+                    <div class="stop-row">
+                        <div class="select-wrapper">
+                            <select id="stopSelect" class="main-select" disabled onchange="handleStopSelect()">
+                                <option value="">2. Select Bus Stop</option>
+                            </select>
+                        </div>
+                        <button id="btnBookmark" class="btn-bookmark" onclick="handleEditorAction()" disabled title="Save to Favorites">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="#8E8E93" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+                            </svg>
+                        </button>
                     </div>
-                </div>
-                <div id="favoritesBoard" class="favorites-board">
-                    <div class="empty-card" id="txtEmptyFavs">
-                        No saved routes yet. Tap <strong>+ Route</strong> to search and bookmark your daily buses.
-                    </div>
-                </div>
-            </section>
 
-            <footer class="app-footer" id="appFooter"></footer>
+                    <!-- Live ETA Preview for Currently Searched Stop -->
+                    <div id="searchEtaSection" class="search-eta-box hidden">
+                        <div class="sub-header">
+                            <span id="txtSearchArrivals">Arrival Times</span>
+                            <span id="searchRouteMeta" class="muted-meta"></span>
+                        </div>
+                        <div id="etaContainer" class="eta-list"></div>
+                    </div>
+                </section>
+
+                <!-- Live Commute Board (Favorites Default View) -->
+                <section class="favorites-section">
+                    <div class="section-header">
+                        <span id="txtFavorites">Favorites</span>
+                        <div class="section-actions">
+                            <button id="btnExpandAll" class="text-btn hidden" onclick="expandAllFavorites()">Expand All</button>
+                            <button id="btnCollapseAll" class="text-btn hidden" onclick="collapseAllFavorites()">Collapse All</button>
+                            <button id="btnEditFavs" class="text-btn hidden" onclick="toggleEditFavorites()">Edit</button>
+                            <button id="toggleSearchBtn" class="pill-btn pill-blue" onclick="toggleSearchPanel()">+ Route</button>
+                        </div>
+                    </div>
+                    <div id="favoritesBoard" class="favorites-board">
+                        <div class="empty-card" id="txtEmptyFavs">
+                            No saved routes yet. Tap <strong>+ Route</strong> to search and bookmark your daily buses.
+                        </div>
+                    </div>
+                </section>
+
+                <footer class="app-footer" id="appFooter"></footer>
+            </div>
+
+            <!-- ==================== TAB 2: FIND ROUTE (GPS + Map + Filter) ==================== -->
+            <div id="viewFind" class="tab-view hidden">
+                <!-- GPS, Radius (50m/100m/200m) & Map Toggle Controls -->
+                <section class="find-controls">
+                    <div class="find-top-row">
+                        <button id="btnLocateMe" class="pill-btn pill-blue" onclick="locateAndFindNearby()">
+                            <span id="txtLocate">定位</span>
+                        </button>
+                        <div class="radius-group" role="group" aria-label="Search radius">
+                            <button class="radius-pill" data-radius="50" onclick="setSearchRadius(50)">50m</button>
+                            <button class="radius-pill active" data-radius="100" onclick="setSearchRadius(100)">100m</button>
+                            <button class="radius-pill" data-radius="200" onclick="setSearchRadius(200)">200m</button>
+                        </div>
+                        <button id="btnToggleMap" class="pill-btn" onclick="toggleNearbyMap()">顯示地圖</button>
+                    </div>
+
+                    <div id="findStatusRow" class="find-status-row hidden">
+                        <span id="findStatusText"></span>
+                        <span id="findViaStatus" class="via-status-tag hidden"></span>
+                    </div>
+
+                    <!-- Collapsible Map (Hidden by Default) -->
+                    <div id="nearbyMapWrap" class="nearby-map-wrap hidden">
+                        <div id="nearbyMap" class="nearby-map"></div>
+                    </div>
+
+                    <!-- Unified Smart Filter (Route, Final Destination, or Stops In Between) -->
+                    <div class="filter-bar">
+                        <input type="text" id="findFilterInput" placeholder="Filter route, destination, or stop..." autocomplete="off">
+                        <button id="btnClearFilter" class="clear-filter-btn hidden" onclick="clearFindFilter()" aria-label="Clear filter">×</button>
+                    </div>
+                </section>
+
+                <!-- Grouped Nearby Bus Stops & Routes -->
+                <section class="nearby-section">
+                    <div id="nearbyList" class="nearby-list">
+                        <div class="empty-card" id="txtFindEmpty">
+                            Tap <strong>Locate</strong> to find nearby bus stops and routes within your selected radius.
+                        </div>
+                    </div>
+                </section>
+            </div>
         </main>
+
+        <!-- Minimalistic Bottom Tab Bar -->
+        <nav class="bottom-nav" aria-label="Main navigation">
+            <button id="navTabEta" class="bottom-tab active" onclick="switchTab('eta')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <polyline points="12 7 12 12 15.5 14"></polyline>
+                </svg>
+                <span id="txtTabEta">實時到站</span>
+            </button>
+            <button id="navTabFind" class="bottom-tab" onclick="switchTab('find')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                    <circle cx="12" cy="10" r="3"></circle>
+                </svg>
+                <span id="txtTabFind">尋找路線</span>
+            </button>
+        </nav>
     </div>
+
+    <!-- Leaflet JS (loaded with defer, initialized lazily when user opens Map) -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
 
     <!-- Modular Scripts (ordered by dependency) -->
     <script src="version.js"></script>
     <script src="state.js"></script>
     <script src="i18n.js"></script>
     <script src="api.js"></script>
+    <script src="geo.js"></script>
     <script src="bookmarks.js"></script>
     <script src="ui.js"></script>
+    <script src="find_route.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

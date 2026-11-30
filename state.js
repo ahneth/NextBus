@@ -1,9 +1,13 @@
-// Data Caches (KMB master list + per-operator stop details)
-const cache = { kmb: { stops: {} }, ctb: { stops: {} } };
+// Data Caches (KMB master list + per-operator stop details + via-stops cache)
+const cache = {
+    kmb: { stops: {}, allStops: null, routeStops: {} },
+    ctb: { stops: {}, allStops: null, routeStops: {} }
+};
 let kmbRouteListCache = null;
 
 // App State
 const appState = {
+    activeTab: 'eta',
     lang: localStorage.getItem('hkBusLang') || 'zh',
     route: '',
     availableDirs: [],
@@ -16,7 +20,20 @@ const appState = {
     editingBookmarkId: null,
     expandedFavIds: new Set(),
     favoriteEtas: {},     // { [bookmarkId]: Array<etaObj> }
-    favoriteErrors: {}    // { [bookmarkId]: boolean }
+    favoriteErrors: {},   // { [bookmarkId]: boolean }
+    find: {
+        lat: null,
+        lng: null,
+        accuracy: null,
+        radiusM: 100,
+        mapVisible: false,
+        filterQuery: '',
+        isLocating: false,
+        isLoadingVia: false,
+        statusMsg: '',
+        groups: [],           // Clustered nearby stop groups with discovered routes
+        collapsedGroups: new Set()
+    }
 };
 
 let countdownInterval = null;

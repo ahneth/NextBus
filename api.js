@@ -1,3 +1,55 @@
+// --- IndexedDB Lightweight Cache (24h TTL for static stop lists) ---
+const IDB_NAME = 'NextBusHKCache';
+const IDB_STORE = 'kv';
+const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
+function openCacheDb() {
+    return new Promise((resolve, reject) => {
+        if (!window.indexedDB) { reject(new Error('No IndexedDB')); return; }
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+            if (!req.result.objectStoreNames.contains(IDB_STORE)) {
+                req.result.createObjectStore(IDB_STORE);
+            }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+    });
+}
+
+async function idbGet(key) {
+    try {
+        const db = await openCacheDb();
+        return await new Promise((resolve) => {
+            const tx = db.transaction(IDB_STORE, 'readonly');
+            const req = tx.objectStore(IDB_STORE).get(key);
+            req.onsuccess = () => {
+                const rec = req.result;
+                if (rec && (Date.now() - rec.ts) < CACHE_TTL_MS) {
+                    resolve(rec.val);
+                } else {
+                    resolve(null);
+                }
+            };
+            req.onerror = () => resolve(null);
+        });
+    } catch (e) {
+        return null;
+    }
+}
+
+async function idbSet(key, val) {
+    try {
+        const db = await openCacheDb();
+        await new Promise((resolve) => {
+            const tx = db.transaction(IDB_STORE, 'readwrite');
+            tx.objectStore(IDB_STORE).put({ ts: Date.now(), val }, key);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+        });
+    } catch (e) {}
+}
+
 // --- Core Fetch Logic (KMB & Citybus Open Data APIs) ---
 async function populateMatches() {
     appState.availableDirs = [];
@@ -77,7 +129,14 @@ async function populateStopsForDir() {
 
             appState.availableStops = routeStops.map(rs => {
                 const sInfo = cache.kmb.stops[rs.stop];
-                return { id: rs.stop, seq: rs.seq, name_en: sInfo ? sInfo.name_en : rs.stop, name_tc: sInfo ? sInfo.name_tc : rs.stop };
+                return {
+                    id: rs.stop,
+                    seq: rs.seq,
+                    name_en: sInfo ? sInfo.name_en : rs.stop,
+                    name_tc: sInfo ? sInfo.name_tc : rs.stop,
+                    lat: sInfo ? parseFloat(sInfo.lat) : null,
+                    long: sInfo ? parseFloat(sInfo.long) : null
+                };
             });
 
         } else if (operator === 'ctb') {
@@ -101,7 +160,14 @@ async function populateStopsForDir() {
 
             appState.availableStops = routeStops.map(rs => {
                 const sInfo = cache.ctb.stops[rs.stop];
-                return { id: rs.stop, seq: rs.seq, name_en: sInfo ? sInfo.name_en : rs.stop, name_tc: sInfo ? sInfo.name_tc : rs.stop };
+                return {
+                    id: rs.stop,
+                    seq: rs.seq,
+                    name_en: sInfo ? sInfo.name_en : rs.stop,
+                    name_tc: sInfo ? sInfo.name_tc : rs.stop,
+                    lat: sInfo ? parseFloat(sInfo.lat) : null,
+                    long: sInfo ? parseFloat(sInfo.long) : null
+                };
             });
         }
     } catch (e) { console.error("Error populating stops", e); }
@@ -154,4 +220,214 @@ async function fetchAllFavoriteEtas() {
     }));
 
     renderBookmarks();
+}
+
+// --- On-Demand Live Data for Find Route Tab ---
+async function fetchJsonWithRetry(url, retries = 1) {
+    for (let attempt = 0; attempt <= retries; attempt++) {
+        try {
+            const res = await fetch(url);
+            if (res.ok) return await res.json();
+        } catch (e) {}
+        if (attempt < retries) {
+            await new Promise(r => setTimeout(r, 350));
+        }
+    }
+    return null;
+}
+
+async function loadAllKmbStopsOnDemand() {
+    if (cache.kmb.allStops) return cache.kmb.allStops;
+
+    const cached = await idbGet('kmb_all_stops_v1');
+    if (cached && Array.isArray(cached) && cached.length > 0) {
+        cache.kmb.allStops = cached;
+        cached.forEach(s => { cache.kmb.stops[s.id] = s; });
+        return cached;
+    }
+
+    const json = await fetchJsonWithRetry('https://data.etabus.gov.hk/v1/transport/kmb/stop', 1);
+    if (!json || !Array.isArray(json.data)) return [];
+
+    const normalized = json.data
+        .filter(s => s.lat && s.long)
+        .map(s => ({
+            id: s.stop,
+            operator: 'kmb',
+            name_en: s.name_en || s.stop,
+            name_tc: s.name_tc || s.name_en || s.stop,
+            lat: parseFloat(s.lat),
+            long: parseFloat(s.long)
+        }));
+
+    cache.kmb.allStops = normalized;
+    normalized.forEach(s => { cache.kmb.stops[s.id] = s; });
+    idbSet('kmb_all_stops_v1', normalized);
+    return normalized;
+}
+
+async function loadAllCtbStopsOnDemand() {
+    if (cache.ctb.allStops) return cache.ctb.allStops;
+
+    const cached = await idbGet('ctb_all_stops_v1');
+    if (cached && Array.isArray(cached) && cached.length > 0) {
+        cache.ctb.allStops = cached;
+        cached.forEach(s => { cache.ctb.stops[s.id] = s; });
+        return cached;
+    }
+
+    // Attempt official Citybus stop list endpoint; fail-open gracefully if unavailable
+    const json = await fetchJsonWithRetry('https://rt.data.gov.hk/v2/transport/citybus/stop', 0);
+    if (json && Array.isArray(json.data) && json.data.length > 0) {
+        const normalized = json.data
+            .filter(s => s.lat && s.long)
+            .map(s => ({
+                id: s.stop,
+                operator: 'ctb',
+                name_en: s.name_en || s.stop,
+                name_tc: s.name_tc || s.name_en || s.stop,
+                lat: parseFloat(s.lat),
+                long: parseFloat(s.long)
+            }));
+        cache.ctb.allStops = normalized;
+        normalized.forEach(s => { cache.ctb.stops[s.id] = s; });
+        idbSet('ctb_all_stops_v1', normalized);
+        return normalized;
+    }
+
+    cache.ctb.allStops = [];
+    return [];
+}
+
+// Returns array of unique route entries serving a KMB stop in 1 API call
+async function fetchNearbyKmbStopRoutes(stopObj) {
+    const json = await fetchJsonWithRetry(`https://data.etabus.gov.hk/v1/transport/kmb/stop-eta/${stopObj.id}`, 0);
+    if (!json || !Array.isArray(json.data)) return [];
+
+    const routeMap = new Map();
+    json.data.forEach(e => {
+        if (!e.route) return;
+        const key = `${e.route}|${e.dir}|${e.service_type}`;
+        if (!routeMap.has(key)) {
+            routeMap.set(key, {
+                operator: 'kmb',
+                route: e.route,
+                bound: e.dir,
+                service_type: String(e.service_type || '1'),
+                seq: parseInt(e.seq, 10) || 0,
+                dest_en: e.dest_en || '',
+                dest_tc: e.dest_tc || '',
+                stop: stopObj,
+                etas: [],
+                viaStops: null // lazily populated on demand when filtering by intermediate stops
+            });
+        }
+        if (e.eta) {
+            routeMap.get(key).etas.push(e);
+        }
+    });
+
+    const results = Array.from(routeMap.values());
+    results.forEach(r => {
+        r.etas.sort((a, b) => new Date(a.eta) - new Date(b.eta));
+        r.etas = r.etas.slice(0, 3);
+    });
+    return results;
+}
+
+// Returns array of unique route entries serving a Citybus stop via DPO batch Stop-ETA API (fail-open)
+async function fetchNearbyCtbStopRoutes(stopObj) {
+    const json = await fetchJsonWithRetry(`https://rt.data.gov.hk/v1/transport/batch/stop-eta/CTB/${stopObj.id}?lang=tc`, 0);
+    if (!json || !Array.isArray(json.data)) return [];
+
+    const routeMap = new Map();
+    json.data.forEach(e => {
+        if (!e.route) return;
+        const bound = e.dir === 'I' ? 'inbound' : 'outbound';
+        const key = `${e.route}|${bound}`;
+        if (!routeMap.has(key)) {
+            routeMap.set(key, {
+                operator: 'ctb',
+                route: e.route,
+                bound: bound,
+                service_type: '1',
+                seq: parseInt(e.seq, 10) || 0,
+                dest_en: e.dest_en || e.dest || '',
+                dest_tc: e.dest_tc || e.dest || '',
+                stop: stopObj,
+                etas: [],
+                viaStops: null
+            });
+        }
+        if (e.eta) {
+            routeMap.get(key).etas.push(e);
+        }
+    });
+
+    const results = Array.from(routeMap.values());
+    results.forEach(r => {
+        r.etas.sort((a, b) => new Date(a.eta) - new Date(b.eta));
+        r.etas = r.etas.slice(0, 3);
+    });
+    return results;
+}
+
+// Lazily fetch downstream intermediate stops (seq > currentStopSeq) for a discovered route
+async function loadDownstreamViaStops(routeItem) {
+    if (Array.isArray(routeItem.viaStops)) return routeItem.viaStops;
+
+    const { operator, route, bound, service_type, seq } = routeItem;
+    const cacheKey = `${operator}|${route}|${bound}|${service_type}`;
+
+    let fullStopList = cache[operator].routeStops[cacheKey];
+    if (!fullStopList) {
+        if (operator === 'kmb') {
+            const pathDir = bound === 'I' ? 'inbound' : 'outbound';
+            const json = await fetchJsonWithRetry(
+                `https://data.etabus.gov.hk/v1/transport/kmb/route-stop/${route}/${pathDir}/${service_type}`,
+                0
+            );
+            if (json && Array.isArray(json.data)) {
+                fullStopList = json.data.map(rs => {
+                    const info = cache.kmb.stops[rs.stop];
+                    return {
+                        seq: parseInt(rs.seq, 10) || 0,
+                        id: rs.stop,
+                        name_en: info ? info.name_en : '',
+                        name_tc: info ? info.name_tc : ''
+                    };
+                });
+                cache.kmb.routeStops[cacheKey] = fullStopList;
+            }
+        } else if (operator === 'ctb') {
+            const json = await fetchJsonWithRetry(
+                `https://rt.data.gov.hk/v2/transport/citybus/route-stop/CTB/${route}/${bound}`,
+                0
+            );
+            if (json && Array.isArray(json.data)) {
+                fullStopList = json.data.map(rs => {
+                    const info = cache.ctb.stops[rs.stop];
+                    return {
+                        seq: parseInt(rs.seq, 10) || 0,
+                        id: rs.stop,
+                        name_en: info ? info.name_en : '',
+                        name_tc: info ? info.name_tc : ''
+                    };
+                });
+                cache.ctb.routeStops[cacheKey] = fullStopList;
+            }
+        }
+    }
+
+    if (!fullStopList) {
+        routeItem.viaStops = [];
+        return [];
+    }
+
+    // Only keep downstream stops strictly after the current stop (seq > currentStopSeq)
+    const downstream = seq > 0
+        ? fullStopList.filter(s => s.seq > seq)
+        : fullStopList;
+    routeItem.viaStops = downstream;
+    return downstream;
 }
