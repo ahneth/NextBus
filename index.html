@@ -146,10 +146,13 @@
                         <div id="nearbyMap" class="nearby-map"></div>
                     </div>
 
-                    <!-- Unified Smart Filter (Route, Final Destination, or Stops In Between) -->
-                    <div class="filter-bar">
-                        <input type="text" id="findFilterInput" placeholder="Filter route, destination, or stop..." autocomplete="off">
-                        <button id="btnClearFilter" class="clear-filter-btn hidden" onclick="clearFindFilter()" aria-label="Clear filter">×</button>
+                    <!-- Unified Smart Filter + Show Inactive Toggle -->
+                    <div class="filter-row">
+                        <div class="filter-bar">
+                            <input type="text" id="findFilterInput" placeholder="Filter route, destination, or stop..." autocomplete="off">
+                            <button id="btnClearFilter" class="clear-filter-btn hidden" onclick="clearFindFilter()" aria-label="Clear filter">×</button>
+                        </div>
+                        <button id="btnToggleInactive" class="pill-btn inactive-toggle" onclick="toggleShowInactive()">顯示無班次</button>
                     </div>
                 </section>
 

@@ -1205,3 +1205,30 @@ select.main-select:disabled {
     70% { transform: scale(1.65); opacity: 0; }
     100% { transform: scale(1.65); opacity: 0; }
 }
+
+/* Filter Row + Show Inactive Toggle */
+.filter-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.filter-row .filter-bar {
+    flex: 1;
+    min-width: 0;
+}
+
+.inactive-toggle {
+    padding: 7px 9px;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    background: var(--surface-subtle);
+    border-color: var(--border-color);
+    flex-shrink: 0;
+}
+
+.inactive-toggle.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #FFFFFF;
+}

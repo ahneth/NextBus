@@ -56,6 +56,9 @@ function applyTranslations() {
         'Filter route, destination, or via stop...',
         '篩選路線、目的地或途經車站...'
     );
+    if (typeof updateInactiveToggleBtn === 'function') {
+        updateInactiveToggleBtn();
+    }
 
     const footerEl = document.getElementById('appFooter');
     if (footerEl && typeof NEXTBUS_VERSION !== 'undefined') {

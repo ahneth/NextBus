@@ -28,6 +28,23 @@ function setSearchRadius(meters) {
     }
 }
 
+
+function updateInactiveToggleBtn() {
+    const btn = document.getElementById('btnToggleInactive');
+    if (!btn) return;
+    btn.classList.toggle('active', appState.find.showInactive);
+    btn.innerText = appState.find.showInactive
+        ? getDisplayName('No Bus ✓', '無班次 ✓')
+        : getDisplayName('No Bus', '顯示無班次');
+}
+
+function toggleShowInactive() {
+    appState.find.showInactive = !appState.find.showInactive;
+    updateInactiveToggleBtn();
+    updateFindStatusBanner();
+    renderNearbyList();
+}
+
 function toggleNearbyMap() {
     appState.find.mapVisible = !appState.find.mapVisible;
     const wrap = document.getElementById('nearbyMapWrap');
@@ -247,8 +264,13 @@ function updateFindStatusBanner() {
         return;
     }
 
-    const groupCount = appState.find.groups.length;
-    const routeCount = appState.find.groups.reduce((sum, g) => sum + g.routes.length, 0);
+    const visibleGroups = appState.find.groups.filter(g =>
+        appState.find.showInactive || g.routes.some(r => r.etas && r.etas.length > 0)
+    );
+    const groupCount = visibleGroups.length;
+    const routeCount = appState.find.groups.reduce((sum, g) => sum + g.routes.filter(r =>
+        appState.find.showInactive || (r.etas && r.etas.length > 0)
+    ).length, 0);
     const accStr = appState.find.accuracy ? `±${appState.find.accuracy}m · ` : '';
 
     txt.innerText = getDisplayName(
@@ -458,13 +480,15 @@ function renderNearbyList() {
     appState.find.groups.forEach((g, gIdx) => {
         const matchedEntries = [];
         g.routes.forEach((r, rIdx) => {
+            const hasActiveEta = r.etas && r.etas.length > 0;
+            if (!appState.find.showInactive && !hasActiveEta) return;
             const res = matchRouteAgainstQuery(r, q);
             if (res.matched) {
                 matchedEntries.push({ r, rIdx, viaStop: res.viaStop });
             }
         });
 
-        if (q && matchedEntries.length === 0) return;
+        if (matchedEntries.length === 0 && (q || !appState.find.showInactive)) return;
 
         const isCollapsed = !q && appState.find.collapsedGroups.has(g.id);
         const groupName = getDisplayName(g.name_en, g.name_tc);
@@ -535,10 +559,22 @@ function renderNearbyList() {
     });
 
     if (groupHtmlList.length === 0) {
-        listEl.innerHTML = `<div class="empty-card">${getDisplayName(
-            'No nearby routes match your filter.',
-            '附近沒有符合篩選條件的路線。'
-        )}</div>`;
+        if (!q && !appState.find.showInactive) {
+            listEl.innerHTML = `<div class="empty-card">
+                ${getDisplayName(
+                    'No active buses at nearby stops right now.',
+                    '附近車站暫時沒有實時班次。'
+                )}
+                <div class="sim-gps-row">
+                    <button class="pill-btn" onclick="toggleShowInactive()">${getDisplayName('Show Inactive Routes', '顯示無班次路線')}</button>
+                </div>
+            </div>`;
+        } else {
+            listEl.innerHTML = `<div class="empty-card">${getDisplayName(
+                'No nearby routes match your filter.',
+                '附近沒有符合篩選條件的路線。'
+            )}</div>`;
+        }
     } else {
         listEl.innerHTML = groupHtmlList.join('');
     }
