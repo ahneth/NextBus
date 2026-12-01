@@ -98,8 +98,24 @@ function initOrUpdateMap() {
             marker.on('click', () => focusStopGroupCard(g.id));
         });
 
-        const zoom = appState.find.radiusM <= 50 ? 18 : (appState.find.radiusM <= 250 ? 16 : 15);
-        leafletMap.setView([lat, lng], zoom);
+        // Highlight & flash the selected route's exact bus stop pin
+        const sel = appState.find.selectedPinStop;
+        if (sel && sel.lat && sel.lng) {
+            const pulseIcon = L.divIcon({
+                className: 'map-pulse-icon',
+                html: '<div class="map-pulse-wrap"><div class="map-pulse-ring"></div><div class="map-pulse-core"></div></div>',
+                iconSize: [28, 28],
+                iconAnchor: [14, 14]
+            });
+            const selMarker = L.marker([sel.lat, sel.lng], { icon: pulseIcon, zIndexOffset: 1000 })
+                .addTo(mapLayerGroup);
+            selMarker.bindTooltip(sel.label, { permanent: false, direction: 'top', offset: [0, -10] }).openTooltip();
+            const zoom = Math.max(17, appState.find.radiusM <= 50 ? 18 : 17);
+            leafletMap.setView([sel.lat, sel.lng], zoom, { animate: true });
+        } else {
+            const zoom = appState.find.radiusM <= 50 ? 18 : (appState.find.radiusM <= 250 ? 16 : 15);
+            leafletMap.setView([lat, lng], zoom);
+        }
     }
 
     setTimeout(() => leafletMap.invalidateSize(), 60);
@@ -190,7 +206,7 @@ async function runNearbySearchForCoords(lat, lng, accuracy) {
             g.stops.forEach(s => {
                 const list = stopRoutesMap.get(`${s.operator}|${s.id}`) || [];
                 list.forEach(r => {
-                    const key = `${r.operator}|${r.route}|${r.bound}|${r.service_type}`;
+                    const key = `${r.operator}|${r.route}|${r.bound}|${(r.dest_tc || r.dest_en || '').trim()}`;
                     if (!seen.has(key)) {
                         seen.add(key);
                         merged.push(r);
@@ -206,6 +222,7 @@ async function runNearbySearchForCoords(lat, lng, accuracy) {
         const activeGroups = groups.filter(g => g.routes.length > 0);
         appState.find.groups = activeGroups.length > 0 ? activeGroups : groups;
         appState.find.collapsedGroups.clear();
+        appState.find.selectedPinStop = null;
 
         updateFindStatusBanner();
         renderNearbyList();
@@ -294,6 +311,35 @@ async function triggerOnDemandViaStops() {
 
 function getNearbyBookmarkId(r) {
     return `${r.route}-${r.operator}-${r.bound}-${r.stop.id}`;
+}
+
+
+function selectNearbyRouteForMap(groupIdx, routeIdx) {
+    const g = appState.find.groups[groupIdx];
+    if (!g || !g.routes[routeIdx]) return;
+    const r = g.routes[routeIdx];
+    const stopLat = r.stop && r.stop.lat ? r.stop.lat : g.lat;
+    const stopLng = r.stop && r.stop.long ? r.stop.long : g.lng;
+    const stopName = r.stop ? getDisplayName(r.stop.name_en, r.stop.name_tc) : getDisplayName(g.name_en, g.name_tc);
+    const routeKey = `${g.id}|${r.operator}|${r.route}|${r.bound}`;
+
+    appState.find.selectedPinStop = {
+        lat: stopLat,
+        lng: stopLng,
+        label: `${r.route} · ${stopName}`,
+        groupId: g.id,
+        routeKey: routeKey
+    };
+
+    // Auto-show map if hidden so user immediately sees where the stop is
+    if (!appState.find.mapVisible) {
+        appState.find.mapVisible = true;
+        document.getElementById('nearbyMapWrap').classList.remove('hidden');
+        document.getElementById('btnToggleMap').innerText = getDisplayName('Hide Map', '隱藏地圖');
+    }
+
+    initOrUpdateMap();
+    renderNearbyList();
 }
 
 function toggleNearbyFavorite(groupIdx, routeIdx) {
@@ -453,7 +499,10 @@ function renderNearbyList() {
                         ? `<span class="nearby-via-tag">${getDisplayName('Via', '經')} ${getDisplayName(viaStop.name_en, viaStop.name_tc)}</span>`
                         : '';
 
-                    return `<div class="nearby-route-row">
+                    const routeKey = `${g.id}|${r.operator}|${r.route}|${r.bound}`;
+                    const isPinSelected = appState.find.selectedPinStop && appState.find.selectedPinStop.routeKey === routeKey;
+
+                    return `<div class="nearby-route-row${isPinSelected ? ' pin-selected' : ''}" onclick="selectNearbyRouteForMap(${gIdx}, ${rIdx})">
                         <div class="nearby-route-left">
                             <div class="nearby-route-top">
                                 <span class="route-badge ${opClass}">${r.route}</span>
@@ -463,7 +512,7 @@ function renderNearbyList() {
                         </div>
                         <div class="nearby-route-right">
                             ${etaHtml}
-                            <button class="btn-star-add ${isSaved ? 'saved' : ''}" onclick="toggleNearbyFavorite(${gIdx}, ${rIdx})" title="${isSaved ? getDisplayName('Remove from ETA', '從實時到站移除') : getDisplayName('Add to ETA', '加入實時到站')}" aria-label="Toggle favorite">${isSaved ? '★' : '☆'}</button>
+                            <button class="btn-star-add ${isSaved ? 'saved' : ''}" onclick="event.stopPropagation(); toggleNearbyFavorite(${gIdx}, ${rIdx})" title="${isSaved ? getDisplayName('Remove from ETA', '從實時到站移除') : getDisplayName('Add to ETA', '加入實時到站')}" aria-label="Toggle favorite">${isSaved ? '★' : '☆'}</button>
                         </div>
                     </div>`;
                 }).join('');

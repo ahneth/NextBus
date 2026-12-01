@@ -35,7 +35,8 @@ const appState = {
         ctbLoadedCount: 0,
         nearestStopDistM: null,
         groups: [],           // Clustered nearby stop groups with discovered routes
-        collapsedGroups: new Set()
+        collapsedGroups: new Set(),
+        selectedPinStop: null
     }
 };
 

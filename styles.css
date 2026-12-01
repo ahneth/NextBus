@@ -1152,3 +1152,56 @@ select.main-select:disabled {
     gap: 6px;
     margin-top: 8px;
 }
+
+/* Interactive Route Row -> Map Pin Flash */
+.nearby-route-row {
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.nearby-route-row:active {
+    background: #F1F5F9;
+}
+
+.nearby-route-row.pin-selected {
+    background: #FFF7ED;
+}
+
+.map-pulse-icon {
+    background: transparent;
+    border: none;
+}
+
+.map-pulse-wrap {
+    position: relative;
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.map-pulse-ring {
+    position: absolute;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: rgba(249, 115, 22, 0.45);
+    animation: mapPinFlash 1.1s ease-out infinite;
+}
+
+.map-pulse-core {
+    position: relative;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #F97316;
+    border: 2.5px solid #FFFFFF;
+    box-shadow: 0 0 8px rgba(249, 115, 22, 0.9);
+}
+
+@keyframes mapPinFlash {
+    0% { transform: scale(0.55); opacity: 0.95; }
+    70% { transform: scale(1.65); opacity: 0; }
+    100% { transform: scale(1.65); opacity: 0; }
+}
