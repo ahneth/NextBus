@@ -1,0 +1,37 @@
+name: Update Citybus Stops Index
+
+on:
+  schedule:
+    # Daily at 05:37 AM HKT (21:37 UTC)
+    - cron: '37 21 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-ctb-stops:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build ctb_stops.json from DATA.GOV.HK
+        run: python3 update_ctb_stops.py
+
+      - name: Commit and push updated ctb_stops.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add ctb_stops.json
+          if git diff --cached --quiet; then
+            echo "No changes to ctb_stops.json"
+          else
+            git commit -m "chore: daily Citybus stops index refresh ($(TZ='Asia/Hong_Kong' date +'%Y-%m-%d %H:%M HKT'))"
+            git push
+          fi
